@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CityMove — Hyderabad Travel Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Satoshi:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --green:#00C896;--green-d:#00A07A;--green-xl:#00F5BB;
+  --dark:#080F1A;--dark2:#0D1826;--dark3:#112030;
+  --card:#131F2E;--card2:#172435;
+  --text:#E8F4FF;--text2:#7A9BB5;--text3:#3D5A70;
+  --border:#1E3245;--border2:#274258;
+  --gold:#FFD166;--coral:#FF6B6B;--purple:#A78BFA;
+  --r:14px;--rs:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Satoshi',sans-serif;background:var(--dark);color:var(--text);overflow-x:hidden;cursor:default}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--dark2)}
+::-webkit-scrollbar-thumb{background:var(--green-d);border-radius:2px}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;z-index:9999;background:var(--dark);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .7s ease,visibility .7s}
+#splash.gone{opacity:0;visibility:hidden;pointer-events:none}
+.splash-ring{width:80px;height:80px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--green);animation:spin 1s linear infinite;margin-bottom:24px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.splash-logo-text{font-family:'Clash Display',sans-serif;font-size:2rem;font-weight:700;color:var(--green);letter-spacing:-1px;margin-bottom:8px}
+.splash-sub-text{font-size:.85rem;color:var(--text2)}
+
+/* NOISE OVERLAY */
+body::before{content:'';position:fixed;inset:0;z-index:0;opacity:.025;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");pointer-events:none}
+
+/* LAYOUT */
+#app{display:flex;min-height:100vh;position:relative;z-index:1}
+#app.hidden{display:none}
+
+/* SIDEBAR */
+aside{width:64px;background:var(--dark2);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:20px 0;position:fixed;top:0;left:0;height:100vh;z-index:100;transition:width .3s cubic-bezier(.4,0,.2,1)}
+aside:hover{width:200px}
+.sb-logo{width:36px;height:36px;background:var(--green);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-bottom:32px}
+.sb-logo svg{width:20px;height:20px;fill:var(--dark)}
+.sb-nav{display:flex;flex-direction:column;gap:4px;width:100%;padding:0 10px;flex:1}
+.sb-btn{display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--rs);border:none;background:none;color:var(--text2);cursor:pointer;transition:all .2s;white-space:nowrap;overflow:hidden;width:100%}
+.sb-btn svg{width:20px;height:20px;fill:currentColor;flex-shrink:0}
+.sb-btn span{font-size:.85rem;font-family:'Satoshi',sans-serif;opacity:0;transition:opacity .2s .1s}
+aside:hover .sb-btn span{opacity:1}
+.sb-btn:hover{background:var(--dark3);color:var(--text)}
+.sb-btn.active{background:rgba(0,200,150,.12);color:var(--green)}
+.sb-sep{width:36px;height:1px;background:var(--border);margin:8px auto}
+
+/* MAIN */
+main{margin-left:64px;flex:1;display:flex;flex-direction:column}
+
+/* HERO */
+.hero{
+  position:relative;overflow:hidden;
+  padding:3rem 2.5rem 2.5rem;
+  background:linear-gradient(160deg,#0D2A1E 0%,var(--dark2) 50%,var(--dark) 100%);
+  border-bottom:1px solid var(--border);
+}
+.hero-grid-bg{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:40px 40px;opacity:.3}
+.hero-glow{position:absolute;top:-100px;right:-100px;width:500px;height:500px;background:radial-gradient(circle,rgba(0,200,150,.15) 0%,transparent 70%);pointer-events:none}
+.hero-inner{position:relative;z-index:1;max-width:900px}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(0,200,150,.1);border:1px solid rgba(0,200,150,.25);border-radius:20px;padding:4px 12px;font-size:.75rem;color:var(--green);margin-bottom:20px}
+.hero-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.hero-title{font-family:'Clash Display',sans-serif;font-size:clamp(2rem,5vw,3.5rem);font-weight:700;line-height:1.05;letter-spacing:-2px;margin-bottom:12px}
+.hero-title span{color:var(--green)}
+.hero-sub{font-size:1rem;color:var(--text2);margin-bottom:2rem;max-width:500px;line-height:1.6}
+
+/* FILTER PANEL */
+.filter-panel{
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--border2);
+  border-radius:var(--r);
+  padding:1.5rem;
+  backdrop-filter:blur(12px);
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:1.25rem;
+}
+.fp-full{grid-column:1/-1}
+.fp-label{font-size:.7rem;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;font-weight:500;margin-bottom:8px}
+.fp-budget-val{font-family:'Clash Display',sans-serif;font-size:2rem;font-weight:700;color:var(--green);margin-bottom:8px}
+input[type=range]{
+  width:100%;appearance:none;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,var(--green) var(--p,33%),var(--border2) var(--p,33%));
+  outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:var(--green);cursor:pointer;border:3px solid var(--dark);box-shadow:0 0 0 2px var(--green)}
+.loc-sel{
+  width:100%;background:rgba(255,255,255,.06);border:1px solid var(--border2);
+  color:var(--text);border-radius:var(--rs);padding:10px 14px;font-family:'Satoshi',sans-serif;
+  font-size:.9rem;outline:none;cursor:pointer;transition:border-color .2s;
+}
+.loc-sel:focus{border-color:var(--green)}
+.loc-sel option{background:#0D1826}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{
+  font-size:.78rem;padding:6px 14px;border-radius:20px;
+  border:1px solid var(--border2);cursor:pointer;
+  background:rgba(255,255,255,.04);color:var(--text2);
+  transition:all .18s;font-family:'Satoshi',sans-serif;
+}
+.chip:hover{border-color:var(--green);color:var(--green)}
+.chip.on{background:var(--green);border-color:var(--green);color:var(--dark);font-weight:700}
+
+/* CONTENT */
+.content{padding:2rem 2.5rem}
+
+/* TABS */
+.tabs{display:flex;gap:4px;background:var(--dark2);border:1px solid var(--border);border-radius:var(--r);padding:4px;margin-bottom:1.5rem;width:fit-content}
+.tab-btn{font-family:'Satoshi',sans-serif;font-size:.85rem;padding:8px 20px;border-radius:10px;border:none;background:none;color:var(--text2);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:7px}
+.tab-btn svg{width:15px;height:15px;fill:currentColor}
+.tab-btn.active{background:var(--card2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+/* VIEWS */
+.view{display:none;animation:fadein .3s ease}
+.view.active{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;transition:transform .2s,border-color .2s}
+.stat-card:hover{transform:translateY(-2px);border-color:var(--border2)}
+.stat-n{font-family:'Clash Display',sans-serif;font-size:1.8rem;font-weight:700;color:var(--green)}
+.stat-l{font-size:.72rem;color:var(--text2);margin-top:2px;text-transform:uppercase;letter-spacing:.5px}
+
+/* TOOLBAR */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:1.5rem}
+.search-box{flex:1;min-width:200px;position:relative}
+.search-box svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;fill:var(--text2)}
+.search-box input{
+  width:100%;padding:10px 12px 10px 36px;
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);font-family:'Satoshi',sans-serif;font-size:.88rem;
+  outline:none;transition:border-color .2s;
+}
+.search-box input:focus{border-color:var(--green)}
+.search-box input::placeholder{color:var(--text3)}
+select.tool-sel{
+  padding:10px 14px;background:var(--card);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);font-family:'Satoshi',sans-serif;
+  font-size:.85rem;outline:none;cursor:pointer;transition:border-color .2s;
+}
+select.tool-sel:focus{border-color:var(--green)}
+select.tool-sel option{background:#0D1826}
+.cat-row{display:flex;gap:5px;flex-wrap:wrap}
+.cat-pill{
+  font-size:.75rem;padding:6px 12px;border-radius:20px;
+  border:1px solid var(--border);cursor:pointer;
+  background:transparent;color:var(--text2);font-family:'Satoshi',sans-serif;
+  transition:all .15s;
+}
+.cat-pill:hover{border-color:var(--green);color:var(--green)}
+.cat-pill.on{background:rgba(0,200,150,.12);border-color:rgba(0,200,150,.4);color:var(--green)}
+
+/* RESULT COUNT */
+.r-count{font-size:.8rem;color:var(--text3);margin-bottom:1rem}
+.r-count strong{color:var(--text2)}
+
+/* CARDS GRID */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+
+/* PLACE CARD */
+.pcard{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--r);padding:1.2rem;cursor:pointer;
+  transition:all .22s;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:10px;
+}
+.pcard-glow{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 0,rgba(0,200,150,.08),transparent 70%);transition:opacity .3s;pointer-events:none}
+.pcard:hover{border-color:rgba(0,200,150,.35);transform:translateY(-3px)}
+.pcard:hover .pcard-glow{opacity:1}
+.pcard-top{display:flex;justify-content:space-between;align-items:flex-start}
+.pcard-name{font-family:'Clash Display',sans-serif;font-size:1.05rem;font-weight:600;color:var(--text);line-height:1.2}
+.pcard-loc{font-size:.75rem;color:var(--text2);margin-top:3px;display:flex;align-items:center;gap:4px}
+.pcard-loc svg{width:10px;height:10px;fill:var(--green);flex-shrink:0}
+.pcard-actions{display:flex;gap:4px}
+.icon-btn{
+  background:none;border:none;cursor:pointer;padding:5px;
+  border-radius:6px;color:var(--text2);transition:all .15s;display:flex;
+}
+.icon-btn:hover{color:var(--green);background:rgba(0,200,150,.1)}
+.icon-btn.saved{color:var(--green)}
+.pcard-price{font-family:'Clash Display',sans-serif;font-size:2rem;font-weight:700;color:var(--green);line-height:1}
+.pcard-price-sub{font-size:.7rem;color:var(--text2);margin-top:2px;font-family:'Satoshi',sans-serif}
+.pcard-tags{display:flex;gap:5px;flex-wrap:wrap}
+.ptag{font-size:.7rem;padding:3px 8px;border-radius:4px;font-weight:500;font-family:'Satoshi',sans-serif}
+.pt-free{background:rgba(0,200,150,.12);color:#00F5BB;border:1px solid rgba(0,200,150,.2)}
+.pt-fee{background:rgba(255,255,255,.05);color:var(--text2);border:1px solid var(--border)}
+.pt-time{background:rgba(255,209,102,.08);color:#FFD166;border:1px solid rgba(255,209,102,.2)}
+.pt-cat{background:rgba(167,139,250,.08);color:#A78BFA;border:1px solid rgba(167,139,250,.2)}
+.pcard-foot{display:flex;gap:16px;border-top:1px solid var(--border);padding-top:10px}
+.pmeta{font-size:.75rem;color:var(--text2);display:flex;align-items:center;gap:4px}
+.pmeta svg{width:11px;height:11px;fill:currentColor;flex-shrink:0}
+.pdist{font-size:.7rem;color:var(--green);font-weight:500;margin-top:4px}
+
+/* EMPTY */
+.empty-state{grid-column:1/-1;text-align:center;padding:5rem 2rem;color:var(--text2)}
+.empty-state svg{width:56px;height:56px;fill:var(--border2);margin-bottom:16px}
+.empty-state h3{font-family:'Clash Display',sans-serif;font-size:1.2rem;color:var(--text);margin-bottom:8px}
+
+/* MODAL */
+#modal-overlay{
+  position:fixed;inset:0;z-index:500;
+  background:rgba(0,0,0,.75);
+  backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;padding:1rem;
+}
+#modal-overlay.hidden{display:none}
+.modal-box{
+  background:var(--dark2);border:1px solid var(--border2);
+  border-radius:20px;max-width:520px;width:100%;
+  padding:2rem;position:relative;
+  max-height:90vh;overflow-y:auto;
+  animation:modalin .25s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes modalin{from{transform:scale(.9) translateY(20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-close{
+  position:absolute;top:1.25rem;right:1.25rem;
+  background:var(--dark3);border:1px solid var(--border2);
+  color:var(--text2);border-radius:8px;padding:6px;cursor:pointer;
+  display:flex;transition:all .15s;
+}
+.modal-close:hover{color:var(--text);border-color:var(--border)}
+.m-badge{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;padding:4px 12px;border-radius:20px;background:rgba(0,200,150,.1);border:1px solid rgba(0,200,150,.25);color:var(--green);margin-bottom:14px;font-weight:500}
+.m-name{font-family:'Clash Display',sans-serif;font-size:2rem;font-weight:700;color:var(--text);line-height:1.1;margin-bottom:4px}
+.m-loc{font-size:.88rem;color:var(--text2);margin-bottom:1.5rem;display:flex;align-items:center;gap:5px}
+.m-loc svg{width:13px;height:13px;fill:var(--green)}
+.m-price-row{display:flex;align-items:baseline;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap}
+.m-price{font-family:'Clash Display',sans-serif;font-size:3rem;font-weight:700;color:var(--green)}
+.m-price-label{font-size:.85rem;color:var(--text2)}
+.m-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1.5rem}
+.m-stat{background:var(--card2);border:1px solid var(--border);border-radius:var(--rs);padding:12px 14px}
+.m-stat-l{font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
+.m-stat-v{font-size:.95rem;font-weight:500;color:var(--text)}
+.m-free-tag{color:var(--green)}
+.m-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn-primary{
+  padding:10px 22px;background:var(--green);color:var(--dark);
+  border:none;border-radius:var(--rs);font-family:'Satoshi',sans-serif;
+  font-size:.88rem;font-weight:700;cursor:pointer;transition:all .18s;
+  display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+}
+.btn-primary:hover{background:var(--green-xl);transform:translateY(-1px)}
+.btn-sec{
+  padding:10px 22px;background:transparent;color:var(--text2);
+  border:1px solid var(--border2);border-radius:var(--rs);
+  font-family:'Satoshi',sans-serif;font-size:.88rem;cursor:pointer;
+  transition:all .18s;display:inline-flex;align-items:center;gap:7px;
+}
+.btn-sec:hover{border-color:var(--green);color:var(--green)}
+
+/* PLANNER VIEW */
+.planner-layout{display:grid;grid-template-columns:300px 1fr;gap:1.5rem;align-items:start}
+.planner-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.5rem}
+.pp-title{font-family:'Clash Display',sans-serif;font-size:1.1rem;font-weight:600;margin-bottom:1.25rem;color:var(--text)}
+.pp-field{margin-bottom:1.25rem}
+.pp-label{font-size:.72rem;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;font-weight:500}
+.pp-val{font-family:'Clash Display',sans-serif;font-size:1.6rem;font-weight:700;color:var(--green);margin-bottom:8px}
+.gen-btn{
+  width:100%;padding:12px;background:var(--green);color:var(--dark);
+  border:none;border-radius:var(--rs);font-family:'Clash Display',sans-serif;
+  font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;
+  margin-top:0.5rem;letter-spacing:-.3px;
+}
+.gen-btn:hover{background:var(--green-xl);transform:translateY(-1px)}
+.plan-output{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.5rem;min-height:300px;display:flex;flex-direction:column}
+.plan-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text2);text-align:center;gap:12px}
+.plan-empty svg{width:48px;height:48px;fill:var(--border2)}
+.plan-item{
+  display:flex;align-items:center;gap:14px;
+  background:var(--dark3);border:1px solid var(--border);border-radius:var(--rs);
+  padding:12px 14px;margin-bottom:8px;transition:border-color .2s;
+}
+.plan-item:hover{border-color:rgba(0,200,150,.3)}
+.plan-num{font-family:'Clash Display',sans-serif;font-size:1.3rem;font-weight:700;color:var(--green);min-width:32px}
+.plan-info{flex:1}
+.plan-name{font-weight:500;font-size:.92rem;color:var(--text)}
+.plan-sub{font-size:.75rem;color:var(--text2);margin-top:2px}
+.plan-cost{font-family:'Clash Display',sans-serif;font-weight:700;color:var(--green);font-size:1rem}
+.plan-total-row{display:flex;justify-content:space-between;align-items:center;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)}
+.pt-label{font-size:.85rem;color:var(--text2)}
+.pt-total{font-family:'Clash Display',sans-serif;font-size:2rem;font-weight:700;color:var(--green)}
+.plan-breakdown{font-size:.75rem;color:var(--text3);margin-top:4px}
+.plan-warning{color:var(--coral);font-size:.78rem;margin-top:6px;display:flex;align-items:center;gap:5px}
+.plan-warning svg{width:13px;height:13px;fill:currentColor}
+
+/* COMPARE VIEW */
+.compare-setup{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.5rem;margin-bottom:1.25rem}
+.compare-picks{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.compare-pick-wrap{flex:1;min-width:150px}
+.vs-badge{font-family:'Clash Display',sans-serif;font-size:.85rem;font-weight:700;color:var(--text3);padding:0 4px}
+.compare-result{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.cmp-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.cmp-table th{background:var(--dark3);color:var(--text2);padding:12px 16px;text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.6px;font-weight:500;border-bottom:1px solid var(--border)}
+.cmp-table td{padding:11px 16px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.cmp-table tr:last-child td{border-bottom:none}
+.cmp-table .field{color:var(--text2);font-size:.78rem;font-weight:500}
+.cmp-best{color:var(--green);font-weight:700}
+.cmp-best::after{content:" ✦";font-size:.65rem}
+.cmp-name-head{font-family:'Clash Display',sans-serif;font-size:.92rem;font-weight:600;color:var(--text)}
+
+/* SAVED VIEW */
+.saved-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.clear-btn{font-size:.8rem;color:var(--text2);border:1px solid var(--border);background:none;border-radius:var(--rs);padding:6px 14px;cursor:pointer;transition:all .15s;font-family:'Satoshi',sans-serif}
+.clear-btn:hover{border-color:var(--coral);color:var(--coral)}
+
+/* ANIMATIONS */
+.pcard{animation:cardin .3s ease both}
+@keyframes cardin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .content{padding:1.5rem 1rem}
+  .hero{padding:2rem 1.25rem}
+  .filter-panel{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .planner-layout{grid-template-columns:1fr}
+  .m-grid{grid-template-columns:1fr 1fr}
+  aside{width:56px}
+  main{margin-left:56px}
+}
+@media(max-width:600px){
+  .stats{grid-template-columns:1fr 1fr}
+  .grid{grid-template-columns:1fr}
+  .hero-title{font-size:1.8rem;letter-spacing:-1px}
+  .tabs{width:100%;overflow-x:auto}
+}
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <div class="splash-ring"></div>
+  <div class="splash-logo-text">CityMove</div>
+  <div class="splash-sub-text">Loading Hyderabad — 65 places</div>
+</div>
+
+<div id="app" class="hidden">
+
+  <aside id="sidebar">
+    <div class="sb-logo">
+      <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+    </div>
+    <div class="sb-nav">
+      <button class="sb-btn active" data-tab="explore">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.94-.49-7-3.86-7-7.93s3.06-7.44 7-7.93v15.86zm2-15.86c1.03.13 2 .45 2.87.93H13v-.93zM13 7h5.24c.25.31.48.65.68 1H13V7zm0 3h6.74c.08.32.15.65.19 1H13v-1zm0 9.93V19h2.87c-.87.48-1.84.8-2.87.93zM18.24 17H13v-1h5.92c-.2.35-.43.69-.68 1zm1.5-3H13v-1h6.93c-.04.35-.11.68-.19 1z"/></svg>
+        <span>Explore</span>
+      </button>
+      <button class="sb-btn" data-tab="planner">
+        <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+        <span>Trip Planner</span>
+      </button>
+      <button class="sb-btn" data-tab="compare">
+        <svg viewBox="0 0 24 24"><path d="M10 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h5v2h2V1h-2v2zm0 15H5l5-6v6zm9-15h-5v2h5v13l-5-6v9h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+        <span>Compare</span>
+      </button>
+      <div class="sb-sep"></div>
+      <button class="sb-btn" data-tab="saved">
+        <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        <span>Saved <span id="saved-count" style="display:none;background:var(--green);color:var(--dark);border-radius:10px;padding:1px 6px;font-size:.65rem;margin-left:4px;font-weight:700">0</span></span>
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <div class="hero-grid-bg"></div>
+      <div class="hero-glow"></div>
+      <div class="hero-inner">
+        <div class="hero-badge">Smart travel planning for Hyderabad</div>
+        <h1 class="hero-title">Plan your perfect<br><span>Hyderabad trip</span></h1>
+        <p class="hero-sub">Discover 65 amazing places filtered by your budget, location, and time — all in one smart planner.</p>
+
+        <div class="filter-panel">
+          <div>
+            <div class="fp-label">Maximum entry budget</div>
+            <div class="fp-budget-val" id="bdg-display">₹500</div>
+            <input type="range" id="bdg-range" min="0" max="1500" step="25" value="500">
+          </div>
+          <div>
+            <div class="fp-label">Starting location</div>
+            <select class="loc-sel" id="loc-sel" style="margin-top:8px">
+              <option value="">Anywhere in Hyderabad</option>
+              <option value="Central">Central</option>
+              <option value="Old City">Old City</option>
+              <option value="Banjara Hills">Banjara Hills</option>
+              <option value="Jubilee Hills">Jubilee Hills</option>
+              <option value="Hitech City">Hitech City</option>
+              <option value="Madhapur">Madhapur</option>
+              <option value="Gachibowli">Gachibowli</option>
+              <option value="Kondapur">Kondapur</option>
+              <option value="Secunderabad">Secunderabad</option>
+              <option value="Ameerpet">Ameerpet</option>
+              <option value="Kukatpally">Kukatpally</option>
+              <option value="Golconda">Golconda</option>
+              <option value="Necklace Road">Necklace Road</option>
+              <option value="Bahadurpura">Bahadurpura</option>
+              <option value="Gandipet">Gandipet</option>
+            </select>
+          </div>
+          <div class="fp-full">
+            <div class="fp-label">Best time to visit</div>
+            <div class="chips" id="peak-chips">
+              <button class="chip on" data-p="all">All times</button>
+              <button class="chip" data-p="Morning">🌅 Morning</button>
+              <button class="chip" data-p="Afternoon">☀️ Afternoon</button>
+              <button class="chip" data-p="Evening">🌆 Evening</button>
+              <button class="chip" data-p="Night">🌙 Night</button>
+              <button class="chip" data-p="Weekend">📅 Weekend</button>
+              <button class="chip" data-p="Friday">🕌 Friday</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="explore">
+          <svg viewBox="0 0 24 24"><path d="M12 2C8.48 2 5 5.48 5 10c0 6 7 14 7 14s7-8 7-14c0-4.52-3.48-8-7-8zm0 11c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z"/></svg>
+          Explore
+        </button>
+        <button class="tab-btn" data-tab="planner">
+          <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+          Trip Planner
+        </button>
+        <button class="tab-btn" data-tab="compare">
+          <svg viewBox="0 0 24 24"><path d="M10 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h5v2h2V1h-2v2zm0 15H5l5-6v6zm9-15h-5v2h5v13l-5-6v9h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+          Compare
+        </button>
+        <button class="tab-btn" data-tab="saved">
+          <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+          Saved
+        </button>
+      </div>
+
+      <!-- EXPLORE -->
+      <div class="view active" id="view-explore">
+        <div class="stats" id="stats-bar">
+          <div class="stat-card"><div class="stat-n" id="s-count">65</div><div class="stat-l">Places found</div></div>
+          <div class="stat-card"><div class="stat-n" id="s-free">33</div><div class="stat-l">Free entry</div></div>
+          <div class="stat-card"><div class="stat-n" id="s-avg">—</div><div class="stat-l">Avg total cost</div></div>
+          <div class="stat-card"><div class="stat-n" id="s-cheap">₹30</div><div class="stat-l">Cheapest option</div></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="text" id="search-inp" placeholder="Search places or areas...">
+          </div>
+          <select class="tool-sel" id="sort-sel">
+            <option value="dist">Nearest first</option>
+            <option value="cost-asc">Cheapest first</option>
+            <option value="cost-desc">Most expensive</option>
+            <option value="dur">Shortest visit</option>
+            <option value="az">A → Z</option>
+          </select>
+        </div>
+        <div class="cat-row" id="cat-row" style="margin-bottom:1rem">
+          <button class="cat-pill on" data-c="all">All categories</button>
+          <button class="cat-pill" data-c="heritage">🏛 Heritage</button>
+          <button class="cat-pill" data-c="nature">🌿 Nature</button>
+          <button class="cat-pill" data-c="entertainment">🎭 Entertainment</button>
+          <button class="cat-pill" data-c="shopping">🛍 Shopping</button>
+          <button class="cat-pill" data-c="food">🍜 Food</button>
+          <button class="cat-pill" data-c="religious">🕌 Religious</button>
+          <button class="cat-pill" data-c="adventure">⚡ Adventure</button>
+        </div>
+        <div class="r-count" id="r-count">Showing <strong>65</strong> places</div>
+        <div class="grid" id="main-grid"></div>
+      </div>
+
+      <!-- PLANNER -->
+      <div class="view" id="view-planner">
+        <div class="planner-layout">
+          <div class="planner-panel">
+            <div class="pp-title">Trip Planner</div>
+            <div class="pp-field">
+              <div class="pp-label">Total budget</div>
+              <div class="pp-val" id="tp-bdg-disp">₹1000</div>
+              <input type="range" id="tp-bdg" min="100" max="3000" step="50" value="1000" style="width:100%">
+            </div>
+            <div class="pp-field">
+              <div class="pp-label">Number of stops</div>
+              <div class="pp-val" id="tp-cnt-disp">3 places</div>
+              <input type="range" id="tp-cnt" min="1" max="8" step="1" value="3" style="width:100%">
+            </div>
+            <div class="pp-field">
+              <div class="pp-label">Preferred time</div>
+              <select class="tool-sel" id="tp-time" style="width:100%;margin-top:4px">
+                <option value="all">Any time</option>
+                <option value="Morning">Morning</option>
+                <option value="Afternoon">Afternoon</option>
+                <option value="Evening">Evening</option>
+                <option value="Night">Night</option>
+                <option value="Weekend">Weekend</option>
+              </select>
+            </div>
+            <button class="gen-btn" id="gen-btn">Generate Itinerary ✦</button>
+          </div>
+          <div class="plan-output" id="plan-output">
+            <div class="plan-empty">
+              <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+              <div>Set your budget and click<br><strong style="color:var(--green)">Generate Itinerary</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPARE -->
+      <div class="view" id="view-compare">
+        <div class="compare-setup">
+          <div class="pp-title" style="margin-bottom:1rem">Compare places side by side</div>
+          <div class="compare-picks" id="compare-picks">
+            <div class="compare-pick-wrap"><div class="pp-label">Place 1</div><select class="tool-sel" id="cmp1" style="width:100%"></select></div>
+            <div class="vs-badge">VS</div>
+            <div class="compare-pick-wrap"><div class="pp-label">Place 2</div><select class="tool-sel" id="cmp2" style="width:100%"></select></div>
+            <div class="vs-badge">VS</div>
+            <div class="compare-pick-wrap"><div class="pp-label">Place 3 (optional)</div><select class="tool-sel" id="cmp3" style="width:100%"><option value="">— None —</option></select></div>
+          </div>
+          <button class="btn-primary" id="cmp-btn" style="margin-top:1rem">Compare now</button>
+        </div>
+        <div id="cmp-output"></div>
+      </div>
+
+      <!-- SAVED -->
+      <div class="view" id="view-saved">
+        <div class="saved-header">
+          <div class="pp-title">Saved places</div>
+          <button class="clear-btn" id="clear-btn">Clear all</button>
+        </div>
+        <div class="grid" id="saved-grid"></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" class="hidden">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+    </button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const LOCS={
+  "Central":{lat:17.4193,lng:78.4647},"Old City":{lat:17.3616,lng:78.4747},
+  "Banjara Hills":{lat:17.4281,lng:78.4487},"Jubilee Hills":{lat:17.4305,lng:78.4383},
+  "Hitech City":{lat:17.4492,lng:78.3808},"Madhapur":{lat:17.4364,lng:78.3893},
+  "Gachibowli":{lat:17.4435,lng:78.3489},"Kondapur":{lat:17.4604,lng:78.3526},
+  "Secunderabad":{lat:17.4399,lng:78.4983},"Ameerpet":{lat:17.4374,lng:78.4484},
+  "Kukatpally":{lat:17.4849,lng:78.3997},"Golconda":{lat:17.3833,lng:78.4011},
+  "Necklace Road":{lat:17.4139,lng:78.4693},"Bahadurpura":{lat:17.3789,lng:78.4425},
+  "Gandipet":{lat:17.3606,lng:78.2697}
+};
+const CATS={
+  heritage:"🏛 Heritage",nature:"🌿 Nature",entertainment:"🎭 Entertainment",
+  shopping:"🛍 Shopping",food:"🍜 Food",religious:"🕌 Religious",adventure:"⚡ Adventure"
+};
+const DATA=[
+  {id:1,n:"Charminar",a:"Old City",e:25,t:50,d:"1-2 hrs",p:"Evening",lat:17.3616,lng:78.4747,c:"heritage"},
+  {id:2,n:"Golconda Fort",a:"Golconda",e:25,t:100,d:"2-3 hrs",p:"Evening",lat:17.3833,lng:78.4011,c:"heritage"},
+  {id:3,n:"Salar Jung Museum",a:"Afzal Gunj",e:50,t:60,d:"2-3 hrs",p:"Afternoon",lat:17.3714,lng:78.4804,c:"heritage"},
+  {id:4,n:"Lumbini Park",a:"Tank Bund",e:20,t:40,d:"1-2 hrs",p:"Evening",lat:17.4063,lng:78.4691,c:"nature"},
+  {id:5,n:"Hussain Sagar Lake",a:"Tank Bund",e:0,t:40,d:"1-2 hrs",p:"Weekend",lat:17.4239,lng:78.4738,c:"nature"},
+  {id:6,n:"Birla Mandir",a:"Hill Top",e:0,t:50,d:"1-2 hrs",p:"Morning",lat:17.4062,lng:78.4691,c:"religious"},
+  {id:7,n:"Nehru Zoological Park",a:"Bahadurpura",e:60,t:120,d:"3-4 hrs",p:"Morning",lat:17.3481,lng:78.4507,c:"nature"},
+  {id:8,n:"Snow World",a:"Lower Tank Bund",e:500,t:60,d:"2 hrs",p:"Afternoon",lat:17.4192,lng:78.4775,c:"entertainment"},
+  {id:9,n:"Ramoji Film City",a:"Outskirts",e:1150,t:300,d:"Full day",p:"Morning",lat:17.2543,lng:78.6808,c:"entertainment"},
+  {id:10,n:"Shilparamam",a:"Hitech City",e:60,t:80,d:"2 hrs",p:"Evening",lat:17.4533,lng:78.3824,c:"heritage"},
+  {id:11,n:"Tank Bund",a:"Central",e:0,t:30,d:"1 hr",p:"Evening",lat:17.4239,lng:78.4738,c:"nature"},
+  {id:12,n:"Necklace Road",a:"Central",e:0,t:30,d:"1-2 hrs",p:"Night",lat:17.4139,lng:78.4693,c:"nature"},
+  {id:13,n:"Durgam Cheruvu",a:"Madhapur",e:0,t:70,d:"1-2 hrs",p:"Evening",lat:17.4364,lng:78.3893,c:"nature"},
+  {id:14,n:"Qutub Shahi Tombs",a:"Golconda",e:30,t:100,d:"2 hrs",p:"Morning",lat:17.3910,lng:78.3987,c:"heritage"},
+  {id:15,n:"Chowmahalla Palace",a:"Old City",e:80,t:60,d:"2 hrs",p:"Afternoon",lat:17.3583,lng:78.4700,c:"heritage"},
+  {id:16,n:"Mecca Masjid",a:"Old City",e:0,t:50,d:"1 hr",p:"Friday",lat:17.3604,lng:78.4736,c:"religious"},
+  {id:17,n:"KBR Park",a:"Jubilee Hills",e:20,t:70,d:"1 hr",p:"Morning",lat:17.4305,lng:78.4383,c:"nature"},
+  {id:18,n:"Botanical Garden",a:"Kondapur",e:40,t:80,d:"2 hrs",p:"Morning",lat:17.4604,lng:78.3526,c:"nature"},
+  {id:19,n:"Inorbit Mall",a:"Hitech City",e:0,t:80,d:"2-3 hrs",p:"Evening",lat:17.4492,lng:78.3808,c:"shopping"},
+  {id:20,n:"GVK One Mall",a:"Banjara Hills",e:0,t:70,d:"2 hrs",p:"Evening",lat:17.4281,lng:78.4487,c:"shopping"},
+  {id:21,n:"Forum Mall",a:"Kukatpally",e:0,t:90,d:"2 hrs",p:"Weekend",lat:17.4849,lng:78.3997,c:"shopping"},
+  {id:22,n:"IKEA Hyderabad",a:"Hitech City",e:0,t:90,d:"2 hrs",p:"Weekend",lat:17.4535,lng:78.3816,c:"shopping"},
+  {id:23,n:"Sudha Cars Museum",a:"Bahadurpura",e:50,t:120,d:"1 hr",p:"Afternoon",lat:17.3789,lng:78.4425,c:"heritage"},
+  {id:24,n:"NTR Gardens",a:"Tank Bund",e:30,t:40,d:"1-2 hrs",p:"Evening",lat:17.4239,lng:78.4738,c:"nature"},
+  {id:25,n:"Jalavihar Water Park",a:"Necklace Road",e:400,t:50,d:"3 hrs",p:"Afternoon",lat:17.4139,lng:78.4693,c:"adventure"},
+  {id:26,n:"Wonderla Hyderabad",a:"ORR",e:1200,t:250,d:"Full day",p:"Morning",lat:17.3311,lng:78.2858,c:"adventure"},
+  {id:27,n:"Escape Water Park",a:"Shamshabad",e:800,t:200,d:"Full day",p:"Morning",lat:17.2403,lng:78.4294,c:"adventure"},
+  {id:28,n:"Osman Sagar",a:"Gandipet",e:0,t:150,d:"2 hrs",p:"Evening",lat:17.3606,lng:78.2697,c:"nature"},
+  {id:29,n:"Himayat Sagar",a:"Gandipet",e:0,t:150,d:"2 hrs",p:"Evening",lat:17.3172,lng:78.3244,c:"nature"},
+  {id:30,n:"Mrugavani National Park",a:"Chilkur",e:20,t:150,d:"2 hrs",p:"Morning",lat:17.3161,lng:78.3450,c:"nature"},
+  {id:31,n:"Chilkur Balaji Temple",a:"Chilkur",e:0,t:150,d:"1-2 hrs",p:"Weekend",lat:17.3211,lng:78.3022,c:"religious"},
+  {id:32,n:"KBR National Park",a:"Jubilee Hills",e:20,t:70,d:"1 hr",p:"Morning",lat:17.4305,lng:78.4383,c:"nature"},
+  {id:33,n:"Laad Bazaar",a:"Old City",e:0,t:50,d:"1-2 hrs",p:"Evening",lat:17.3601,lng:78.4762,c:"shopping"},
+  {id:34,n:"Begum Bazaar",a:"Central",e:0,t:60,d:"1 hr",p:"Afternoon",lat:17.3840,lng:78.4714,c:"shopping"},
+  {id:35,n:"Abids Street",a:"Abids",e:0,t:50,d:"1 hr",p:"Evening",lat:17.3825,lng:78.4741,c:"shopping"},
+  {id:36,n:"Jubilee Hills Road",a:"Jubilee Hills",e:0,t:70,d:"1 hr",p:"Night",lat:17.4305,lng:78.4383,c:"food"},
+  {id:37,n:"Tank Bund Buddha Statue",a:"Central",e:0,t:40,d:"1 hr",p:"Evening",lat:17.4239,lng:78.4738,c:"heritage"},
+  {id:38,n:"Lamakaan Cultural Center",a:"Banjara Hills",e:0,t:70,d:"2 hrs",p:"Evening",lat:17.4281,lng:78.4487,c:"heritage"},
+  {id:39,n:"Ravindra Bharathi",a:"Saifabad",e:50,t:60,d:"2 hrs",p:"Evening",lat:17.3988,lng:78.4629,c:"heritage"},
+  {id:40,n:"Public Gardens",a:"Nampally",e:10,t:50,d:"1-2 hrs",p:"Morning",lat:17.3908,lng:78.4629,c:"nature"},
+  {id:41,n:"Birla Science Museum",a:"Hill Top",e:150,t:50,d:"2 hrs",p:"Afternoon",lat:17.4062,lng:78.4691,c:"heritage"},
+  {id:42,n:"Taramati Baradari",a:"Gandipet",e:20,t:150,d:"1 hr",p:"Evening",lat:17.3211,lng:78.3022,c:"heritage"},
+  {id:43,n:"Shamirpet Lake",a:"Shamirpet",e:0,t:200,d:"2 hrs",p:"Evening",lat:17.5669,lng:78.5547,c:"nature"},
+  {id:44,n:"Runway 9",a:"Kompally",e:500,t:200,d:"2 hrs",p:"Afternoon",lat:17.5533,lng:78.4689,c:"adventure"},
+  {id:45,n:"Sky Zone Trampoline Park",a:"Hitech City",e:600,t:80,d:"2 hrs",p:"Evening",lat:17.4492,lng:78.3808,c:"adventure"},
+  {id:46,n:"GravityZip",a:"Gandipet",e:1000,t:200,d:"2 hrs",p:"Afternoon",lat:17.3606,lng:78.2697,c:"adventure"},
+  {id:47,n:"District Gravity Park",a:"LB Nagar",e:400,t:100,d:"2 hrs",p:"Evening",lat:17.3492,lng:78.5539,c:"adventure"},
+  {id:48,n:"Hyderabad Central Mall",a:"Punjagutta",e:0,t:70,d:"2 hrs",p:"Evening",lat:17.4264,lng:78.4519,c:"shopping"},
+  {id:49,n:"Sarath City Mall",a:"Kondapur",e:0,t:90,d:"2-3 hrs",p:"Weekend",lat:17.4604,lng:78.3526,c:"shopping"},
+  {id:50,n:"AMB Cinemas",a:"Gachibowli",e:250,t:90,d:"3 hrs",p:"Evening",lat:17.4435,lng:78.3489,c:"entertainment"},
+  {id:51,n:"Prasads IMAX",a:"Necklace Road",e:300,t:50,d:"3 hrs",p:"Evening",lat:17.4139,lng:78.4693,c:"entertainment"},
+  {id:52,n:"Asian Cinemas",a:"Uppal",e:200,t:100,d:"3 hrs",p:"Evening",lat:17.4014,lng:78.5603,c:"entertainment"},
+  {id:53,n:"Eat Street",a:"Necklace Road",e:0,t:50,d:"2 hrs",p:"Night",lat:17.4139,lng:78.4693,c:"food"},
+  {id:54,n:"Shilparamam Night Bazaar",a:"Hitech City",e:60,t:80,d:"2 hrs",p:"Night",lat:17.4533,lng:78.3824,c:"food"},
+  {id:55,n:"Necklace Road Cycling Track",a:"Central",e:0,t:30,d:"1 hr",p:"Morning",lat:17.4139,lng:78.4693,c:"nature"},
+  {id:56,n:"Hitech City Skywalk",a:"Hitech City",e:0,t:80,d:"1 hr",p:"Evening",lat:17.4492,lng:78.3808,c:"nature"},
+  {id:57,n:"DLF Street Food",a:"Gachibowli",e:0,t:90,d:"1-2 hrs",p:"Night",lat:17.4435,lng:78.3489,c:"food"},
+  {id:58,n:"Madhapur Street Market",a:"Madhapur",e:0,t:80,d:"1 hr",p:"Evening",lat:17.4364,lng:78.3893,c:"shopping"},
+  {id:59,n:"Ameerpet Shopping",a:"Ameerpet",e:0,t:60,d:"1 hr",p:"Evening",lat:17.4374,lng:78.4484,c:"shopping"},
+  {id:60,n:"Koti Market",a:"Koti",e:0,t:50,d:"1 hr",p:"Afternoon",lat:17.3792,lng:78.4836,c:"shopping"},
+  {id:61,n:"RTC X Roads",a:"Central",e:0,t:60,d:"1 hr",p:"Night",lat:17.4193,lng:78.4647,c:"food"},
+  {id:62,n:"Secunderabad Clock Tower",a:"Secunderabad",e:0,t:70,d:"1 hr",p:"Evening",lat:17.4399,lng:78.4983,c:"heritage"},
+  {id:63,n:"Parade Grounds",a:"Secunderabad",e:0,t:70,d:"1 hr",p:"Morning",lat:17.4399,lng:78.4983,c:"nature"},
+  {id:64,n:"Sanjeevaiah Park",a:"Necklace Road",e:0,t:40,d:"1-2 hrs",p:"Morning",lat:17.4193,lng:78.4647,c:"nature"},
+  {id:65,n:"Indira Park",a:"Lower Tank Bund",e:0,t:40,d:"1 hr",p:"Morning",lat:17.4193,lng:78.4693,c:"nature"}
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let S={budget:500,loc:"",peak:"all",cat:"all",sort:"dist",search:"",saved:JSON.parse(localStorage.getItem("cm_saved")||"[]"),tab:"explore"};
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function hav(a,b,c,d){
+  const R=6371,dL=(c-a)*Math.PI/180,dG=(d-b)*Math.PI/180;
+  const x=Math.sin(dL/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dG/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function durMin(d){if(d==="Full day")return 480;const m=d.match(/\d+/);return m?+m[0]*60:60}
+function isSaved(id){return S.saved.includes(id)}
+function toggleSave(id,e){e&&e.stopPropagation();isSaved(id)?S.saved=S.saved.filter(x=>x!==id):S.saved.push(id);localStorage.setItem("cm_saved",JSON.stringify(S.saved));refreshAll()}
+function mapsUrl(p){return`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+" Hyderabad")}`}
+function fmt(n){return"₹"+Math.round(n)}
+
+// ── FILTER ────────────────────────────────────────────────────────────────────
+function getList(){
+  const uc=S.loc?LOCS[S.loc]:null;
+  let list=DATA.map(p=>({...p,dist:uc?hav(uc.lat,uc.lng,p.lat,p.lng):p.t}));
+  list=list.filter(p=>p.e<=S.budget);
+  if(S.peak!=="all")list=list.filter(p=>p.p===S.peak);
+  if(S.cat!=="all")list=list.filter(p=>p.c===S.cat);
+  if(S.search.trim()){const q=S.search.toLowerCase();list=list.filter(p=>p.n.toLowerCase().includes(q)||p.a.toLowerCase().includes(q))}
+  switch(S.sort){
+    case"dist":list.sort((a,b)=>a.dist-b.dist);break;
+    case"cost-asc":list.sort((a,b)=>(a.e+a.t)-(b.e+b.t));break;
+    case"cost-desc":list.sort((a,b)=>(b.e+b.t)-(a.e+a.t));break;
+    case"dur":list.sort((a,b)=>durMin(a.d)-durMin(b.d));break;
+    case"az":list.sort((a,b)=>a.n.localeCompare(b.n));break;
+  }
+  return list;
+}
+
+// ── CARD HTML ─────────────────────────────────────────────────────────────────
+function cardHTML(p,showDist=true){
+  const total=p.e+p.t,sv=isSaved(p.id),uc=S.loc?LOCS[S.loc]:null;
+  const dist=showDist&&uc?`<div class="pdist">${hav(uc.lat,uc.lng,p.lat,p.lng).toFixed(1)} km away</div>`:"";
+  return`<div class="pcard" data-id="${p.id}" style="animation-delay:${Math.random()*.15}s">
+    <div class="pcard-glow"></div>
+    <div class="pcard-top">
+      <div>
+        <div class="pcard-name">${p.n}</div>
+        <div class="pcard-loc"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>${p.a}</div>
+      </div>
+      <div class="pcard-actions">
+        <button class="icon-btn save-btn ${sv?"saved":""}" data-id="${p.id}" title="${sv?"Unsave":"Save"}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="${sv?"currentColor":"none"}" stroke="currentColor" stroke-width="2"><path d="M17 3H7c-1.1 0-2 .9-2 2l.01 15.93L12 18l7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div>
+      <div class="pcard-price">${fmt(total)}</div>
+      <div class="pcard-price-sub">total trip cost (entry + travel)</div>
+    </div>
+    <div class="pcard-tags">
+      ${p.e===0?'<span class="ptag pt-free">Free entry</span>':`<span class="ptag pt-fee">₹${p.e} entry</span>`}
+      <span class="ptag pt-time">${p.p}</span>
+      <span class="ptag pt-cat">${CATS[p.c]||p.c}</span>
+    </div>
+    <div class="pcard-foot">
+      <div class="pmeta"><svg viewBox="0 0 24 24"><path d="M21 3L3 10.53v.98l6.84 2.65L12.48 21h.98L21 3z"/></svg>₹${p.t} travel</div>
+      <div class="pmeta"><svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>${p.d}</div>
+    </div>
+    ${dist}
+  </div>`;
+}
+
+// ── RENDER GRID ───────────────────────────────────────────────────────────────
+function renderGrid(){
+  const list=getList(),g=document.getElementById("main-grid");
+  const free=list.filter(p=>p.e===0).length;
+  const avg=list.length?Math.round(list.reduce((s,p)=>s+p.e+p.t,0)/list.length):0;
+  const mn=list.length?Math.min(...list.map(p=>p.e+p.t)):0;
+  document.getElementById("s-count").textContent=list.length;
+  document.getElementById("s-free").textContent=free;
+  document.getElementById("s-avg").textContent=list.length?fmt(avg):"—";
+  document.getElementById("s-cheap").textContent=list.length?fmt(mn):"—";
+  document.getElementById("r-count").innerHTML=`Showing <strong>${list.length}</strong> of 65 places`;
+  if(!list.length){g.innerHTML=`<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg><h3>No places found</h3><p>Try increasing your budget or changing filters</p></div>`;return}
+  g.innerHTML=list.map(p=>cardHTML(p)).join("");
+  attachCardListeners(g);
+}
+
+// ── RENDER SAVED ──────────────────────────────────────────────────────────────
+function renderSaved(){
+  const g=document.getElementById("saved-grid");
+  const savedPlaces=DATA.filter(p=>S.saved.includes(p.id));
+  if(!savedPlaces.length){g.innerHTML=`<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg><h3>Nothing saved yet</h3><p>Tap the bookmark icon on any place card</p></div>`;return}
+  g.innerHTML=savedPlaces.map(p=>cardHTML(p,false)).join("");
+  attachCardListeners(g);
+}
+
+function attachCardListeners(g){
+  g.querySelectorAll(".save-btn").forEach(b=>b.addEventListener("click",e=>toggleSave(+b.dataset.id,e)));
+  g.querySelectorAll(".pcard").forEach(c=>c.addEventListener("click",e=>{if(e.target.closest(".save-btn"))return;openModal(+c.dataset.id)}));
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(id){
+  const p=DATA.find(x=>x.id===id);if(!p)return;
+  const total=p.e+p.t,sv=isSaved(id);
+  document.getElementById("modal-body").innerHTML=`
+    <div class="m-badge">${CATS[p.c]||p.c}</div>
+    <div class="m-name">${p.n}</div>
+    <div class="m-loc"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>${p.a}, Hyderabad</div>
+    <div class="m-price-row">
+      <div class="m-price">${fmt(total)}</div>
+      <div class="m-price-label">total trip cost</div>
+    </div>
+    <div class="m-grid">
+      <div class="m-stat"><div class="m-stat-l">Entry fee</div><div class="m-stat-v ${p.e===0?"m-free-tag":""}">${p.e===0?"Free":"₹"+p.e}</div></div>
+      <div class="m-stat"><div class="m-stat-l">Travel cost</div><div class="m-stat-v">₹${p.t}</div></div>
+      <div class="m-stat"><div class="m-stat-l">Total cost</div><div class="m-stat-v m-free-tag">₹${total}</div></div>
+      <div class="m-stat"><div class="m-stat-l">Duration</div><div class="m-stat-v">${p.d}</div></div>
+      <div class="m-stat"><div class="m-stat-l">Best time</div><div class="m-stat-v">${p.p}</div></div>
+      <div class="m-stat"><div class="m-stat-l">Category</div><div class="m-stat-v">${CATS[p.c]||p.c}</div></div>
+    </div>
+    <div class="m-actions">
+      <a class="btn-primary" href="${mapsUrl(p)}" target="_blank"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>Open in Maps</a>
+      <button class="btn-sec" id="modal-save-btn">${sv?"✓ Saved":"Save place"}</button>
+    </div>`;
+  document.getElementById("modal-save-btn").onclick=()=>{toggleSave(id);openModal(id)};
+  document.getElementById("modal-overlay").classList.remove("hidden");
+}
+
+// ── PLANNER ───────────────────────────────────────────────────────────────────
+function generatePlan(){
+  const budget=+document.getElementById("tp-bdg").value;
+  const count=+document.getElementById("tp-cnt").value;
+  const time=document.getElementById("tp-time").value;
+  let cands=DATA.filter(p=>p.e<=budget);
+  if(time!=="all")cands=cands.filter(p=>p.p===time||p.p.includes(time));
+  cands.sort((a,b)=>{const sa=durMin(a.d)/Math.max(a.e+a.t,1),sb=durMin(b.d)/Math.max(b.e+b.t,1);return sb-sa});
+  const chosen=[],usedCats=new Set();
+  for(const p of cands){if(chosen.length>=count)break;if(!usedCats.has(p.c)){chosen.push(p);usedCats.add(p.c)}}
+  for(const p of cands){if(chosen.length>=count)break;if(!chosen.find(x=>x.id===p.id))chosen.push(p)}
+  const totalE=chosen.reduce((s,p)=>s+p.e,0),totalT=chosen.reduce((s,p)=>s+p.t,0),total=totalE+totalT;
+  const over=total>budget;
+  document.getElementById("plan-output").innerHTML=`
+    <div style="flex:1">
+      ${chosen.map((p,i)=>`<div class="plan-item">
+        <div class="plan-num">${String(i+1).padStart(2,"0")}</div>
+        <div class="plan-info"><div class="plan-name">${p.n}</div><div class="plan-sub">${p.a} · ${p.d} · Best: ${p.p}</div></div>
+        <div class="plan-cost">₹${p.e+p.t}</div>
+      </div>`).join("")}
+      <div class="plan-total-row">
+        <div>
+          <div class="pt-label">Total trip cost</div>
+          <div class="plan-breakdown">Entry: ₹${totalE} · Travel: ₹${totalT}</div>
+          ${over?`<div class="plan-warning"><svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>Exceeds budget by ₹${total-budget}</div>`:""}
+        </div>
+        <div class="pt-total">₹${total}</div>
+      </div>
+    </div>`;
+}
+
+// ── COMPARE ───────────────────────────────────────────────────────────────────
+function populateCompareSelects(){
+  const opts=DATA.map(p=>`<option value="${p.id}">${p.n}</option>`).join("");
+  document.getElementById("cmp1").innerHTML=opts;
+  document.getElementById("cmp2").innerHTML=opts;
+  document.getElementById("cmp3").innerHTML=`<option value="">— None —</option>`+opts;
+  document.getElementById("cmp1").value="1";
+  document.getElementById("cmp2").value="2";
+}
+
+function renderCompare(){
+  const ids=[+document.getElementById("cmp1").value,+document.getElementById("cmp2").value];
+  const v3=document.getElementById("cmp3").value;
+  if(v3)ids.push(+v3);
+  const places=ids.map(id=>DATA.find(p=>p.id===id)).filter(Boolean);
+  if(places.length<2){document.getElementById("cmp-output").innerHTML=`<p style="color:var(--text2);padding:1rem">Select at least 2 places.</p>`;return}
+  const rows=[
+    {l:"Location",f:p=>p.a},
+    {l:"Entry fee",f:p=>p.e===0?"Free":"₹"+p.e,nf:p=>p.e,best:"low"},
+    {l:"Travel cost",f:p=>"₹"+p.t,nf:p=>p.t,best:"low"},
+    {l:"Total cost",f:p=>"₹"+(p.e+p.t),nf:p=>p.e+p.t,best:"low"},
+    {l:"Duration",f:p=>p.d,nf:p=>durMin(p.d),best:"low"},
+    {l:"Best time",f:p=>p.p},
+    {l:"Category",f:p=>CATS[p.c]||p.c}
+  ];
+  document.getElementById("cmp-output").innerHTML=`<div class="compare-result"><table class="cmp-table">
+    <thead><tr><th>Feature</th>${places.map(p=>`<th><div class="cmp-name-head">${p.n}</div></th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r=>{
+      let bi=-1;
+      if(r.nf&&r.best){const ns=places.map(p=>r.nf(p));const bv=r.best==="low"?Math.min(...ns):Math.max(...ns);bi=ns.indexOf(bv)}
+      return`<tr><td class="field">${r.l}</td>${places.map((p,i)=>`<td class="${i===bi?"cmp-best":""}">${r.f(p)}</td>`).join("")}</tr>`
+    }).join("")}</tbody>
+  </table></div>`;
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function switchTab(tab){
+  S.tab=tab;
+  document.querySelectorAll(".tab-btn,.sb-btn[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+  document.getElementById("view-"+tab).classList.add("active");
+  if(tab==="saved")renderSaved();
+}
+
+// ── UPDATE SAVED BADGE ────────────────────────────────────────────────────────
+function updateSavedBadge(){
+  const el=document.getElementById("saved-count");
+  el.textContent=S.saved.length;
+  el.style.display=S.saved.length?"inline":"none";
+}
+
+function refreshAll(){updateSavedBadge();renderGrid();if(S.tab==="saved")renderSaved()}
+
+// ── SLIDER PROGRESS ───────────────────────────────────────────────────────────
+function updateSliderProgress(inp){
+  const pct=((inp.value-inp.min)/(inp.max-inp.min)*100).toFixed(1)+"%";
+  inp.style.setProperty("--p",pct);
+  inp.style.background=`linear-gradient(90deg,var(--green) ${pct},var(--border2) ${pct})`;
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────────
+window.addEventListener("DOMContentLoaded",()=>{
+  setTimeout(()=>{
+    document.getElementById("splash").classList.add("gone");
+    document.getElementById("app").classList.remove("hidden");
+    init();
+  },2000);
+});
+
+function init(){
+  populateCompareSelects();
+
+  const bdg=document.getElementById("bdg-range");
+  bdg.addEventListener("input",()=>{S.budget=+bdg.value;document.getElementById("bdg-display").textContent="₹"+bdg.value;updateSliderProgress(bdg);renderGrid()});
+  updateSliderProgress(bdg);
+
+  document.getElementById("loc-sel").addEventListener("change",e=>{S.loc=e.target.value;renderGrid()});
+
+  document.querySelectorAll("#peak-chips .chip").forEach(c=>c.addEventListener("click",()=>{
+    document.querySelectorAll("#peak-chips .chip").forEach(x=>x.classList.remove("on"));
+    c.classList.add("on");S.peak=c.dataset.p;renderGrid();
+  }));
+
+  document.getElementById("search-inp").addEventListener("input",e=>{S.search=e.target.value;renderGrid()});
+  document.getElementById("sort-sel").addEventListener("change",e=>{S.sort=e.target.value;renderGrid()});
+
+  document.querySelectorAll("#cat-row .cat-pill").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("#cat-row .cat-pill").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");S.cat=b.dataset.c;renderGrid();
+  }));
+
+  document.querySelectorAll(".tab-btn[data-tab],.sb-btn[data-tab]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+
+  const tpb=document.getElementById("tp-bdg");
+  tpb.addEventListener("input",()=>{document.getElementById("tp-bdg-disp").textContent="₹"+tpb.value;updateSliderProgress(tpb)});
+  updateSliderProgress(tpb);
+
+  const tpc=document.getElementById("tp-cnt");
+  tpc.addEventListener("input",()=>{document.getElementById("tp-cnt-disp").textContent=tpc.value+" places";updateSliderProgress(tpc)});
+  updateSliderProgress(tpc);
+
+  document.getElementById("gen-btn").addEventListener("click",generatePlan);
+  document.getElementById("cmp-btn").addEventListener("click",renderCompare);
+  document.getElementById("modal-close").addEventListener("click",()=>document.getElementById("modal-overlay").classList.add("hidden"));
+  document.getElementById("modal-overlay").addEventListener("click",e=>{if(e.target===document.getElementById("modal-overlay"))document.getElementById("modal-overlay").classList.add("hidden")});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("modal-overlay").classList.add("hidden")});
+  document.getElementById("clear-btn").addEventListener("click",()=>{S.saved=[];localStorage.setItem("cm_saved","[]");refreshAll()});
+
+  refreshAll();
+}
+</script>
+</body>
+</html>
